@@ -65,14 +65,6 @@ def is_avif_available() -> bool:
     return AVIF_PLUGIN_AVAILABLE
 
 
-def _image_has_alpha(img: Image.Image) -> bool:
-    if "A" in img.getbands():
-        return True
-    if img.mode == "P":
-        return "transparency" in img.info
-    return False
-
-
 def _flatten_rgba_on_white(img: Image.Image) -> Image.Image:
     rgba = img.convert("RGBA")
     background = Image.new("RGB", rgba.size, (255, 255, 255))
@@ -81,7 +73,7 @@ def _flatten_rgba_on_white(img: Image.Image) -> Image.Image:
 
 
 def _prepare_image_for_target(img: Image.Image, target_format_upper: str) -> Image.Image:
-    has_alpha = _image_has_alpha(img)
+    has_alpha = img.has_transparency_data
     supports_alpha = target_format_upper in ALPHA_SUPPORTED_FORMATS
 
     if has_alpha and not supports_alpha:
@@ -137,11 +129,12 @@ def process_single_image(
         if not strip_metadata:
             exif_data = img.info.get("exif")
         icc_profile = img.info.get("icc_profile") if not strip_metadata else None
-        # Pillow can implicitly copy metadata from info, even without save kwargs.
+        # PNG can store transparency in info (tRNS). Resolve it into pixels before
+        # clearing metadata that Pillow might otherwise copy to the output.
+        img = _prepare_image_for_target(img, target_format_upper)
         if strip_metadata:
             img.info.clear()
 
-        img = _prepare_image_for_target(img, target_format_upper)
         new_width, new_height = compute_new_size(img.width, img.height, width, height)
         if (new_width, new_height) != (img.width, img.height):
             resize_filter = _select_resize_filter((img.width, img.height), (new_width, new_height))

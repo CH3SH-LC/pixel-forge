@@ -23,7 +23,7 @@ Default content language in the product is **Portuguese (Brazil)**, with additio
 
 - Convert between `JPG`, `PNG`, `WEBP`, `AVIF`, `BMP`, `TIFF`, and `ICO`
 - Quality controls and optional resize
-- Metadata stripping option for privacy workflows
+- Strip metadata while keeping transparency in supported formats. JPG and BMP use a white background.
 - Upload mode and folder mode
 - Before/after comparison with file size details
 

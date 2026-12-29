@@ -24,6 +24,35 @@ def test_process_single_image_accepts_jpg_target(tmp_path):
     assert processed.suffix.lower() == ".jpg"
 
 
+@pytest.mark.parametrize("target", ["png", "bmp"])
+@pytest.mark.parametrize("mode", ["P", "L", "RGB"])
+def test_png_transparency_survives_metadata_stripping(tmp_path, mode, target):
+    source = tmp_path / "keyed.png"
+    image = Image.new(mode, (2, 1))
+    if mode == "P":
+        image.putpalette([0, 0, 0, 255, 0, 0])
+        image.putpixel((1, 0), 1)
+        transparency = bytes([0, 128])
+    else:
+        image.putpixel((1, 0), 255 if mode == "L" else (255, 0, 0))
+        transparency = 0 if mode == "L" else (0, 0, 0)
+    exif = Image.Exif()
+    exif[0x013B] = "Sample Artist"
+    image.save(source, transparency=transparency, exif=exif)
+
+    output = process_single_image(source, str(tmp_path / "out"), target, 90, None, None)
+    with Image.open(output) as result:
+        assert not result.getexif()
+        if target == "png":
+            alpha = result.convert("RGBA").getchannel("A")
+            assert alpha.getpixel((0, 0)) == 0
+            assert alpha.getpixel((1, 0)) == (128 if mode == "P" else 255)
+        else:
+            assert result.getpixel((0, 0)) == (255, 255, 255)
+            if mode == "P":
+                assert result.getpixel((1, 0)) == (255, 127, 127)
+
+
 def test_iterators_only_return_supported_files(tmp_path):
     root = tmp_path / "source"
     root.mkdir()
